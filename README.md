@@ -7,7 +7,7 @@
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](docs/SETUP.md)
 [![GSAS-II](https://img.shields.io/badge/Engine-GSAS--II-215C7A)](https://github.com/AdvancedPhotonSource/GSAS-II)
 [![License: MIT](https://img.shields.io/badge/License-MIT-16A085)](LICENSE)
-[![Paper](https://img.shields.io/badge/Paper-revised%20version%20under%20review-F59E0B)](#the-paper)
+[![Paper](https://img.shields.io/badge/Paper-accepted%20in%20J.%20Appl.%20Cryst.-16A085)](#the-paper)
 [![Roadmap](https://img.shields.io/badge/Roadmap-Sprint%203-5865F2)](docs/ROADMAP.md)
 
 **A deterministic referee for autonomous Rietveld refinement with GSAS-II.**
@@ -29,17 +29,23 @@ The tool is a research code. It is **not** a validated, ready-to-use refinement 
 ## The paper
 
 **rie-agent: a deterministic referee for autonomous Rietveld refinement with GSAS-II**
-Anuar Mincache, Gabriel Tolardo Colombo, Gustavo Sanguino Dias, Ivair Aparecido dos Santos and Luiz Fernando Cotica.
-Departamento de Física, Universidade Estadual de Maringá, Brazil.
+
+Anuar Mincache\*, Gabriel Tolardo Colombo, Gustavo Sanguino Dias, Ivair Aparecido dos Santos and Luiz Fernando Cotica
+
+Departamento de Física, Universidade Estadual de Maringá, Brazil. \*Corresponding author.
 
 | | |
 | --- | --- |
 | Journal | Journal of Applied Crystallography (manuscript har5016) |
-| Status | Revised version resubmitted on 24 November 2026. **Under review, not yet accepted.** |
+| Status | Revised version resubmitted on 24 November 2026 and **accepted for publication on 2 December 2026** (reference code HAR5016). |
 | Code and data | This repository (MIT license) |
 | Numbers in the paper | [`revisao-har5016/`](revisao-har5016/) (logs, tables, GSAS-II projects, scripts) |
 
-This section will be updated with the reference and the DOI if the paper is accepted. Until then, please cite the repository.
+### How to cite
+
+Mincache, A., Colombo, G. T., Dias, G. S., dos Santos, I. A. & Cotica, L. F. rie-agent: a deterministic referee for autonomous Rietveld refinement with GSAS-II. *Journal of Applied Crystallography* (accepted 2 December 2026, reference code HAR5016).
+
+Volume, pages and DOI will be added here when the journal assigns them. The numbers in the paper come from the code and logs in this repository.
 
 ## Main result
 
