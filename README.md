@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/rie-agent-banner.svg" alt="rie-agent, physics-guided Rietveld refinement" width="100%" />
+<img src="assets/rie-agent-banner.jpg" alt="rie-agent, physics-guided Rietveld refinement" width="100%" />
 
 <br />
 
