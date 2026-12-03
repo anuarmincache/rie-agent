@@ -1,18 +1,18 @@
 <div align="center">
 
-<img src="assets/rie-agent-banner.svg" alt="rie-agent — physics-guided Rietveld refinement" width="100%" />
+<img src="assets/rie-agent-banner.svg" alt="rie-agent, physics-guided Rietveld refinement" width="100%" />
 
 <br />
 
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](docs/SETUP.md)
 [![GSAS-II](https://img.shields.io/badge/Engine-GSAS--II-215C7A)](https://github.com/AdvancedPhotonSource/GSAS-II)
 [![License: MIT](https://img.shields.io/badge/License-MIT-16A085)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Active%20development-F59E0B)](docs/ROADMAP.md)
+[![Paper](https://img.shields.io/badge/Paper-revised%20version%20under%20review-F59E0B)](#the-paper)
 [![Roadmap](https://img.shields.io/badge/Roadmap-Sprint%203-5865F2)](docs/ROADMAP.md)
 
-**A research-oriented agent for staged, physically validated Rietveld refinement.**
+**A deterministic referee for autonomous Rietveld refinement with GSAS-II.**
 
-[Architecture](#architecture) · [Getting started](#getting-started) · [Development roadmap](docs/ROADMAP.md) · [Setup notes](docs/SETUP.md)
+[The paper](#the-paper) · [Main result](#main-result) · [Architecture](#architecture) · [Getting started](#getting-started) · [Limits](#limits-of-the-study) · [Reproduce the paper](revisao-har5016/REPRODUCE.md)
 
 </div>
 
@@ -20,9 +20,65 @@
 
 ## Overview
 
-**rie-agent** combines [GSAS-II](https://github.com/AdvancedPhotonSource/GSAS-II) numerical refinement with a constrained planning layer. The refinement engine computes the parameters; deterministic checks evaluate whether a stage is acceptable. An optional local LLM proposes remediation actions but does **not** decide numerical validity.
+**rie-agent** runs [GSAS-II](https://github.com/AdvancedPhotonSource/GSAS-II) through a staged recipe and checks every stage with a deterministic validator. The validator either accepts the stage or restores the previous state. An optional local language model (LLM) chooses one action from a fixed menu after a failure, but it never decides whether a result is acceptable.
 
-The primary research context is Nd-substituted BiFeO₃ powder diffraction. The codebase is being developed and benchmarked; it is **not** a validated turnkey refinement service.
+The study case is Nd-substituted BiFeO₃: five laboratory X-ray powder patterns of Bi₁₋ₓNdₓFeO₃ (x = 0.025 to 0.20), all measured on one Shimadzu XRD-6100 diffractometer in Bragg-Brentano geometry.
+
+The tool is a research code. It is **not** a validated, ready-to-use refinement service.
+
+## The paper
+
+**rie-agent: a deterministic referee for autonomous Rietveld refinement with GSAS-II**
+Anuar Mincache, Gabriel Tolardo Colombo, Gustavo Sanguino Dias, Ivair Aparecido dos Santos and Luiz Fernando Cotica.
+Departamento de Física, Universidade Estadual de Maringá, Brazil.
+
+| | |
+| --- | --- |
+| Journal | Journal of Applied Crystallography (manuscript har5016) |
+| Status | Revised version resubmitted on 24 November 2026. **Under review, not yet accepted.** |
+| Code and data | This repository (MIT license) |
+| Numbers in the paper | [`revisao-har5016/`](revisao-har5016/) (logs, tables, GSAS-II projects, scripts) |
+
+This section will be updated with the reference and the DOI if the paper is accepted. Until then, please cite the repository.
+
+## Main result
+
+In the first version of the paper, the validator rejected the R3c model at x = 0.15 and 0.20 (array Rwp 12.61 and 21.64), and we read this as a structural result. The referees questioned it. The new runs show that the misfit came from a missing **sample displacement**, which the zero shift transferred from another pattern had partly hidden. With the zero held at 0 and the displacement refined, the same R3c model reaches array Rwp 10.36 and 9.08.
+
+So the rejections were correct for the model that was tested, but they were not evidence against the structure. The paper was rewritten as a case study of what the validator can and cannot tell.
+
+Array Rwp (%) with four recipes:
+
+| x | A | B | C | D | Verdict of D |
+| --- | --- | --- | --- | --- | --- |
+| 0.025 | 9.85 | 9.85 | - | 10.26 | OK |
+| 0.050 | 10.13 | 9.88 | - | 10.30 | OK |
+| 0.100 | 10.91 | 9.34 | 10.21 | 9.26 | FAIL |
+| 0.150 | 12.61 | 10.95 | 17.26 | 10.36 | FAIL |
+| 0.200 | 21.64 | 9.17 | 26.13 | 9.08 | OK |
+
+- **A**: instrument profile and zero transferred from a manual refinement of the x = 0.025 pattern, no displacement (first version).
+- **B**: recipe A plus a refined sample displacement.
+- **C**: zero held at 0, X = Y = 0, isotropic size and microstrain refined, no displacement.
+- **D**: recipe C plus the refined displacement, with a 12-start search.
+
+Missing values were not run. Rwp is used only to compare recipes on the same pattern, never to rank patterns against each other.
+
+<img src="assets/rwp-variants.png" alt="Array Rwp as a function of the nominal Nd content for recipes A to D" width="100%" />
+
+The same effect in the pattern at x = 0.20 (20 to 46 degrees 2θ), with recipe A on top and recipe D below:
+
+<img src="assets/diff-20-legacy-vs-revised.png" alt="Observed, calculated and difference curves at x = 0.20 for recipes A and D" width="100%" />
+
+### What the validator still reports
+
+With recipe D the verdict is FAIL at x = 0.10 and 0.15 because the displacement parameters (Uiso) of Fe and O come out negative. These data do not determine them well: Bi dominates the X-ray scattering, and surface roughness and absorption are not corrected. We treat these flags as a statement about the data, not about the structure.
+
+Three other points from the paper:
+
+- **One run can end in a worse minimum.** Refining displacement, size and microstrain from 12 starting points gives two to four distinct end values per pattern. At x = 0.15 they range from 16.10 to 53.76 in Rwp. The validator judges the end point, not the route, so it gives no warning.
+- **A passing verdict can be artificial.** The action `hold_negative_uiso` replaces a negative Uiso by 0.005 Å² and stops refining it. The log lists every held parameter for this reason.
+- **The limits are not tuned.** Changing each validator limit one at a time left the verdicts of recipe D unchanged, except at x = 0.20 when the lower Uiso limit is raised to 0.001 Å² or more. The margin there is small.
 
 ## Architecture
 
@@ -47,77 +103,80 @@ Powder diffraction + CIF + instrument parameters
 
 | Component | Responsibility | Source |
 | --- | --- | --- |
-| Lab recipe | Stage order and locks for the BiFeO₃ lab scan: Bi1 origin, profile terms, uniaxial size | [`src/recipe.py`](src/recipe.py) |
-| Staged refinement | Scale/background, cell, profile, atomic positions and thermal parameters | [`src/refine_staged.py`](src/refine_staged.py) |
-| Agent orchestration | Stage progression, checkpoint/rollback and remediation; local Ollama or rule-based fallback | [`src/agent.py`](src/agent.py) |
-| Physical validation | Explicit checks on refinement quality and physical parameter constraints | [`src/validators.py`](src/validators.py) |
-| Secondary-phase investigation | Residual-peak screening and isolated candidate-phase scale trials | [`src/phase_hunter.py`](src/phase_hunter.py) |
+| Recipes | Stage order and held parameters for the lab scan (first-version recipe A) | [`src/recipe.py`](src/recipe.py) |
+| Recipe D (paper revision) | Zero at 0, size, microstrain and displacement refined, 12-start search | [`revisao-har5016/src/recipe_r1.py`](revisao-har5016/src/recipe_r1.py) |
+| Staged refinement | Scale and background, cell, profile, atomic positions, thermal parameters | [`src/refine_staged.py`](src/refine_staged.py) |
+| Agent orchestration | Stage progression, checkpoint and rollback, remediation (local Ollama or rule-based) | [`src/agent.py`](src/agent.py) |
+| Physical validation | Explicit checks on fit quality and parameter limits | [`src/validators.py`](src/validators.py) |
+| Secondary phases | Residual-peak screening and candidate-phase trials on copies of the project | [`src/phase_hunter.py`](src/phase_hunter.py) |
+
+### Validator rules
+
+A stage is accepted when all of these hold:
+
+- the array Rwp is defined and the goodness of fit (GOF) is at most 3.0;
+- every Uiso lies in [0.0001, 0.05] Å² and every site fraction in [0, 1];
+- no correlation between refined parameters exceeds 0.90 (the size and microstrain correlation is reported but does not block acceptance);
+- the least-squares matrix has no near-zero singular values;
+- the last-cycle shift divided by its standard uncertainty is at most 1 for the thermal and profile-width parameters.
+
+A remediation action that does not raise the array Rwp by more than 0.02 is kept. A secondary phase is kept only when the array Rwp drops by at least 0.20.
 
 ### Design principles
 
-- **Physics before model judgment:** acceptance and rejection rely on explicit checks, not LLM-generated scores.
-- **Traceable stages:** refinement progress and decisions are recorded for inspection.
-- **Reversible experiments:** rejected trials can return to a prior accepted state.
-- **Constrained AI:** optional Ollama planning selects from supported actions; rules provide a fallback.
-- **Conservative phase screening:** candidate phases are trialed on copies of the project, with deterministic acceptance criteria.
+- **Physics before model judgment:** acceptance relies on explicit checks, not on LLM scores.
+- **Traceable stages:** every stage and decision is written to a log.
+- **Reversible experiments:** a rejected trial returns to the last accepted state.
+- **Constrained AI:** the optional planner picks from a fixed menu. In all runs of the paper the rule-based fallback (`--no-llm`) was used, so the planner is **not evaluated**.
 
 ## Getting started
 
-Development environment documented for **Windows 11 + WSL2 / Ubuntu 24.04**, Conda, Python 3.12 and GSAS-II installed from source. Follow the [full setup guide](docs/SETUP.md) for binary and dependency details.
+Documented for **Windows 11 + WSL2 / Ubuntu 24.04**, Conda, Python 3.12 and GSAS-II installed from source. See the [setup guide](docs/SETUP.md).
 
 ```bash
 conda activate rie-agent
 export GSASII_PATH="$HOME/GSAS-II"
-python src/agent.py DATA.xye PHASE.cif INSTRUMENT.instprm --outdir results --label trial
+python src/agent.py DATA.xye PHASE.cif INSTRUMENT.instprm --outdir results --label trial --no-llm
 ```
 
-For a rule-only run without Ollama, append `--no-llm`. Replace the example filenames with your own compatible diffraction, CIF and instrument files. This command is a development entry point, not a guarantee of convergence.
+Replace the example names with your own diffraction, CIF and instrument files. Without `--no-llm`, the agent asks a local Ollama server (`qwen2.5:7b`) to pick the action. This is a development entry point, not a guarantee of convergence.
 
-The Nd2.5 regression uses a provisional instrument transferred from the hand refinement in `results/agent_llm.gpx`. It is a transfer of that fit, not a Si or LaB₆ calibration. A filename containing `provisorio`, or the flag `--fixed-instrument`, holds U, V, W, X, Y, Zero and SH/L fixed while the sample parameters still refine.
+The top-level [`src/`](src/) holds the code of the **first version** (recipe A). The code of the revised recipes is in [`revisao-har5016/src/`](revisao-har5016/src/). To run recipe D, copy those files over `src/` in a clean clone and call:
 
 ```bash
-python src/agent.py data/samples/Nd2p5_850.xye data/samples/BFO.cif \
+cp revisao-har5016/src/*.py src/
+python src/agent.py data/samples/Nd15_850.xye data/samples/BFO.cif \
   data/instrument/shimadzu_nd_provisorio.instprm \
-  --outdir results --label nd2p5_regress --no-llm
+  --outdir results --label r1_x0.15 --nd 0.15 --no-llm \
+  --protocol r1 --gonio-radius 185
 ```
 
-That run finishes at array Rwp 9.85, GOF 1.78 and VERDICT OK. It passes validation, so the planner is not called.
+The file `shimadzu_nd_provisorio.instprm` holds the profile transferred from the hand refinement of the x = 0.025 pattern. It is **not** a calibration with a silicon or LaB₆ standard, and no standard was measured. The full list of runs, the GSAS-II commit and the environment are in [`revisao-har5016/REPRODUCE.md`](revisao-har5016/REPRODUCE.md).
 
-On a sample that fails validation, `src/agent.py` asks local Ollama (`qwen2.5:7b`) for one action from a fixed menu. Before choosing, the planner reads `results/run_memory.json`: Nd fraction, Rwp, verdict, and which actions were kept or rejected on earlier samples. The menu includes `nominal_nd` when the Nd fraction is given with `--nd` or is readable from the filename (`Nd10`, `Nd2p5`), and one `phase_` action per CIF in `data/phases/`. The model does not edit parameters. Validators roll back an action that does not improve the array Rwp; a secondary phase is kept only when Rwp drops by at least 0.20. `--no-llm` uses the same menu through the rule fallback. The 9.94 ceiling is applied only to the Nd 2.5% regression.
+## Limits of the study
 
-The same frozen instrument on Nd 5% (`data/samples/Nd5_870.xye`, pure BiFeO₃) finishes at Rwp 10.13, GOF 1.78 and VERDICT OK. On Nd 10% the pure BiFeO₃ control reaches Rwp 11.07 with negative Fe and O Uiso. With Ollama choosing the actions, the agent sets Bi 0.90 / Nd 0.10 (`Nd+3`) and, if oxygen Uiso is still negative, holds it. That run finishes at Rwp 10.91, GOF 2.07 and VERDICT OK (`results/nd10_auto.gpx`).
-
-For secondary-phase screening, see [`src/phase_hunter.py`](src/phase_hunter.py) and its usage documentation.
-
-## Where the fits stand
-
-> **Update, 24 Nov 2026 (revision of the J. Appl. Cryst. submission).** The series below was run with the transferred Zero and no sample displacement. When the displacement is refined with Zero held at 0, the same R3c model reaches Rwp 10.36 at 15% and 9.08 at 20%. The misfit at 15 and 20% was therefore a missing displacement, not evidence about the structure, and the orthorhombic trials reported below were built on that misfit. The new runs, logs and the explanation are in [`revisao-har5016/`](revisao-har5016/).
-
-Both figures use array Rwp from the runs in [`results/`](results/). The stored covariance Rwp is not plotted.
-
-<img src="assets/nd25-agent-gap.svg" alt="Nd 2.5 percent: from-scratch agent at Rwp 10.40, frozen-instrument agent at 9.85, hand fit at 9.84" width="100%" />
-
-On the Nd 2.5% scan the from-scratch agent stops at 10.40, above the 9.94 ceiling. Freezing the profile taken from the hand fit brings the same recipe to 9.85, beside the hand result at 9.84.
-
-<img src="assets/nd-series-rwp.svg" alt="R3c Rwp from Nd 2.5 percent at 9.85 to Nd 20 percent at 21.64, with rejected orthorhombic trials near 17 at 15 percent" width="100%" />
-
-With that instrument held fixed, the R3c model stays near Rwp 10 through 10% Nd (9.85, 10.13, 10.91), all VERDICT OK. At 15% it is 12.61 and still beats the Pnma trial at 16.97 and the Pbam trial at 16.95. At 20% the same R3c model reaches 21.64.
+- One instrument, one solid solution and five patterns. The paper does not show that the approach generalises.
+- No standard was measured, so U, V, W and SH/L are held at the values of the manual refinement. Freeing them changed Rwp from 10.259 to 10.247 at x = 0.025, but from 9.258 to 9.001 at x = 0.10.
+- The sample height relative to the diffractometer axis was not measured, so the refined displacement cannot be checked against a measurement.
+- Nominal compositions were not verified, so the lattice-parameter trend is not interpreted.
+- Antipolar phases at x ≥ 0.10 were not tested.
+- The runs of the revision used a newer GSAS-II than the first version. The recipe A numbers of the first version were reproduced to within 0.003 in Rwp.
 
 ## Research scope and maturity
 
-Current development centers on **Bi₁₋ₓNdₓFeO₃** and laboratory powder X-ray diffraction. Neutron powder diffraction is part of the broader intended scope. The [roadmap](docs/ROADMAP.md) marks staged refinement, validators, agent orchestration and secondary-phase screening as completed development sprints, with **benchmarking currently in progress**. Visualization, publication and release milestones remain planned.
+Current development centers on Bi₁₋ₓNdₓFeO₃ and laboratory powder X-ray diffraction. Neutron powder diffraction is part of the broader intended scope. The [roadmap](docs/ROADMAP.md) marks staged refinement, validators, agent orchestration and secondary-phase screening as done, with benchmarking in progress.
 
 ## Repository guide
 
-- [`src/`](src/) — refinement, orchestration, validation and phase screening
-- [`data/`](data/) — research inputs and sample assets
-- [`revisao-har5016/`](revisao-har5016/) — new refinements for the revision (recipes A to D, logs, sensitivity, reproduction notes)
-- [`docs/SETUP.md`](docs/SETUP.md) — environment and installation notes
-- [`docs/DECISIONS.md`](docs/DECISIONS.md) — architectural decisions
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — completed and planned work
+- [`src/`](src/): refinement, orchestration, validation and phase screening (first-version code)
+- [`revisao-har5016/`](revisao-har5016/): revised recipes, logs, GSAS-II projects of recipe D, validator sensitivity analysis and [reproduction notes](revisao-har5016/REPRODUCE.md)
+- [`data/`](data/): patterns, CIF files and the transferred instrument file
+- [`docs/SETUP.md`](docs/SETUP.md): environment and installation
+- [`docs/DECISIONS.md`](docs/DECISIONS.md): design decisions
+- [`docs/ROADMAP.md`](docs/ROADMAP.md): completed and planned work
 
 ## License and attribution
 
-The repository is released under the [MIT License](LICENSE). **GSAS-II is a separate dependency** with its own terms. This project is an independent research tool built around its scripting interface.
+Released under the [MIT License](LICENSE). **GSAS-II is a separate dependency** with its own terms. This project is an independent research tool built around its scripting interface. It is not affiliated with, or endorsed by, any journal or publisher.
 
 <div align="center"><sub>Scientific computing · Powder diffraction · Reproducible refinement</sub></div>
